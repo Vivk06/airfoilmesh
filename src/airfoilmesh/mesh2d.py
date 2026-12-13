@@ -1,4 +1,3 @@
-#!/usr/bin/env python
 """Hybrid boundary-layer mesh around a closed 2D section via gmsh.
 
 Every size, marker name and the far-field centre is an argument; nothing names
@@ -7,6 +6,7 @@ recipe keys are the argument names below (the 2D recipe plus
 ``wall_marker``, ``farfield_marker`` and ``farfield_center``).
 """
 
+import itertools
 import math
 import os
 
@@ -284,13 +284,13 @@ def remesh_airfoil(
     size_tag = gmsh.model.mesh.field.add("MathEval")
     wake = None
     if wake_length > 0.0:
-        wake = dict(
-            apex=wake_apex,
-            length=wake_length,
-            angles_deg=tuple(wake_angles_deg),
-            meshsize=wake_meshsize,
-            stream_slope=wake_stream_slope,
-        )
+        wake = {
+            "apex": wake_apex,
+            "length": wake_length,
+            "angles_deg": tuple(wake_angles_deg),
+            "meshsize": wake_meshsize,
+            "stream_slope": wake_stream_slope,
+        }
     gmsh.model.mesh.field.setString(
         size_tag, "F", size_field_expression(farfield_meshsize, near_meshsize, far_growth_slope, f"F{dist_tag}", wake)
     )
@@ -426,7 +426,7 @@ def wake_path(apex, upper, lower, wake):
     if wake["length"] > turn:
         stations = np.append(stations, wake["length"])
     path = [(0.0, *a)]
-    for s0, s1 in zip(stations[:-1], stations[1:]):
+    for s0, s1 in itertools.pairwise(stations):
         mid = 0.5 * (s0 + s1)
         u = min(mid / turn, 1.0)
         angle = theta + (target - theta) * (3 * u * u - 2 * u * u * u)
@@ -444,7 +444,7 @@ def add_wake_field(gmsh, path, wake, near_meshsize, far_growth_slope):
     """Build a continuous, Lipschitz wake-size field around the sampled guide."""
     b0 = wake_half_width(wake)
     fields = []
-    for (s0, x0, y0), (s1, x1, y1) in zip(path[:-1], path[1:]):
+    for (s0, x0, y0), (s1, x1, y1) in itertools.pairwise(path):
         s0, x0, y0, s1, x1, y1 = (float(v) for v in (s0, x0, y0, s1, x1, y1))
         dx, dy = x1 - x0, y1 - y0
         length2 = dx * dx + dy * dy

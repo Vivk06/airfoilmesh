@@ -17,7 +17,7 @@ import os
 import re
 import urllib.error
 import urllib.request
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import numpy as np
 
@@ -41,7 +41,7 @@ def bigeometric_spacing(start, end, n, a1, b1, ra, rb):
     best = None
     for na in range(1, n - 3):
         a_na = a1 * ra**na
-        nb = int(round(np.log(a_na / b1) / np.log(rb)))
+        nb = round(np.log(a_na / b1) / np.log(rb))
         nc = n - (2 + na + nb)
         if nb < 1 or nc < 1:
             continue
@@ -154,7 +154,12 @@ def selig_from_mesh(mesh_path, markers):
     the nodes they share. The walk starts at the largest-x node and goes to the
     upper surface first (``mesh/su2_mesh_file.get_loop_order``).
     """
-    from .su2_file import collect_line_elements, extract_baseline_surface, get_loop_order, parse_su2_mesh
+    from .su2_file import (
+        collect_line_elements,
+        extract_baseline_surface,
+        get_loop_order,
+        parse_su2_mesh,
+    )
 
     markers = [markers] if isinstance(markers, str) else list(markers)
     if not markers:
@@ -240,7 +245,7 @@ def download_coordinates(airfoil):
     url = coordinate_url(airfoil)
     request = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})
     try:
-        with urllib.request.urlopen(request, timeout=_TIMEOUT_S) as response:  # noqa: S310 (fixed https host)
+        with urllib.request.urlopen(request, timeout=_TIMEOUT_S) as response:
             return response.read(), url
     except urllib.error.HTTPError as exc:
         raise OSError(f"{url}: HTTP {exc.code} {exc.reason}") from exc
@@ -328,7 +333,7 @@ def _format_coordinate_rows(rows):
 
 def provenance_text(url, raw, fmt, rows, fetched_at=None):
     """The ``<airfoil>.provenance.txt`` body: URL, UTC time, raw sha256, format, points, TE kind."""
-    fetched_at = fetched_at or datetime.now(timezone.utc)
+    fetched_at = fetched_at or datetime.now(UTC)
     return (
         f"url: {url}\n"
         f"fetched_utc: {fetched_at.strftime('%Y-%m-%dT%H:%M:%SZ')}\n"
@@ -524,8 +529,8 @@ def bigeometric_func_args(af, le_spacing, te_spacing, spacing_ratio):
     te_u_end = te_spacing / (speed(1.0))
     ratio = float(spacing_ratio)
     return [
-        dict(a1=te_u / s_le, b1=le_u / s_le, ra=ratio, rb=ratio),
-        dict(a1=le_u / (1.0 - s_le), b1=te_u_end / (1.0 - s_le), ra=ratio, rb=ratio),
+        {"a1": te_u / s_le, "b1": le_u / s_le, "ra": ratio, "rb": ratio},
+        {"a1": le_u / (1.0 - s_le), "b1": te_u_end / (1.0 - s_le), "ra": ratio, "rb": ratio},
     ]
 
 
@@ -566,7 +571,7 @@ def geometry_report(coords):
     xc, cm = af.getMaxCamber()
     le = int(np.argmin(np.asarray(coords)[:, 0]))
     return {
-        "n_points": int(len(coords)),
+        "n_points": len(coords),
         "chord": float(af.getChord()),
         "le": [float(v) for v in np.asarray(coords)[le]],
         "max_thickness": {"x": float(xa), "t": float(ta), "type": "american"},

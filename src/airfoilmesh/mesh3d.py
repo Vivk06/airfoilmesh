@@ -189,7 +189,7 @@ def _edges_at(gmsh, x, span, tol=1e-6):
     """Spanwise edge(s) of the wing at chord station ``x`` (the LE or TE line)."""
     tags = []
     for _, tag in gmsh.model.getEntities(1):
-        x0, y0, z0, x1, y1, z1 = gmsh.model.getBoundingBox(1, tag)
+        x0, y0, _z0, x1, y1, _z1 = gmsh.model.getBoundingBox(1, tag)
         if abs(x0 - x) < tol and abs(x1 - x) < tol and y1 - y0 > 0.5 * span:
             tags.append(tag)
     return tags
@@ -340,7 +340,7 @@ def generate(
         gmsh.write(output_path)
         _, tets, _ = gmsh.model.mesh.getElements(3)
         info = {
-            "n_nodes": int(len(gmsh.model.mesh.getNodes()[0])),
+            "n_nodes": len(gmsh.model.mesh.getNodes()[0]),
             "n_tets": int(sum(len(t) for t in tets)),
             "surfaces": {k2: list(v) for k2, v in groups.items()},
             "reversed_surfaces": flipped,

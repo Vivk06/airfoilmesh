@@ -8,7 +8,15 @@ from pathlib import Path
 
 import numpy as np
 
-from .quality import aspect_ratios, dihedral_angles, measure_2d, measure_3d, read_su2, signed_areas, tet_volumes
+from .quality import (
+    aspect_ratios,
+    dihedral_angles,
+    measure_2d,
+    measure_3d,
+    read_su2,
+    signed_areas,
+    tet_volumes,
+)
 from .su2_file import NODES_OF_TYPE, parse_su2_mesh, scan_mesh
 
 
@@ -35,7 +43,7 @@ def inspect_mesh(path, *, wall_markers=("AIRFOIL",), symmetry_marker="SYMMETRY",
     """Measure a 2D or 3D SU2 mesh, flagging invalid geometry without thresholds."""
     path = str(path)
     try:
-        ndim, npoin, markers, cells = scan_mesh(path, want_elements=True)
+        ndim, npoin, _markers, cells = scan_mesh(path, want_elements=True)
         points, full_cells, _ = parse_su2_mesh(path)
     except (OSError, ValueError, IndexError, KeyError, StopIteration) as exc:
         raise MeshFormatError(f"{path}: unreadable mesh: {exc}") from exc
@@ -62,8 +70,8 @@ def inspect_mesh(path, *, wall_markers=("AIRFOIL",), symmetry_marker="SYMMETRY",
             if "_skews" in measured:
                 measured["skewness_stats"] = _stats(measured["_skews"], ids)
             measured["inverted_elements"] = [ids[i] for i, v in enumerate(signed) if v < 0]
-            measured["degenerate_elements"] = sorted(set(ids[i] for i, v in enumerate(signed) if v == 0)
-                                                       | set(ids[i] for i in repeated))
+            measured["degenerate_elements"] = sorted({ids[i] for i, v in enumerate(signed) if v == 0}
+                                                       | {ids[i] for i in repeated})
             measured["invalid_geometry"] = bool(measured["inverted_elements"] or measured["degenerate_elements"])
         else:
             with np.errstate(divide="ignore", invalid="ignore"):

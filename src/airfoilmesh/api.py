@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -22,7 +22,14 @@ from .airfoil import (
 from .inspection import inspect_mesh, write_report
 from .mesh2d import remesh_airfoil
 from .mesh3d import generate as generate_wing
-from .recipe import load_recipe, name_written_mesh, output_path, pending_path, recipe_dir, resolve
+from .recipe import (
+    load_recipe,
+    name_written_mesh,
+    output_path,
+    pending_path,
+    recipe_dir,
+    resolve,
+)
 
 
 def prepare_airfoil(recipe, output, *, level=None, geometry=None):
@@ -104,7 +111,7 @@ def fetch_airfoil(name, output_dir, *, starter_recipe=False):
         raise FileExistsError(f"refusing to overwrite {next(path for path in paths if path.exists())}")
     raw, url = download_coordinates(name)
     title, rows, fmt = parse_coordinates(raw)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     output_dir.mkdir(parents=True, exist_ok=True)
     data.write_text(format_coordinates(title, rows))
     provenance.write_text(provenance_text(url, raw, fmt, rows, now))

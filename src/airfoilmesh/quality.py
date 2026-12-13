@@ -1,5 +1,7 @@
 """Mesh measurements without admission thresholds."""
 
+import itertools
+
 import numpy as np
 
 from .su2_file import NODES_OF_TYPE, list_marker_names, parse_su2_mesh
@@ -331,7 +333,7 @@ def measure_2d(mesh_path, wall_marker="AIRFOIL"):
 
     # Growth ratio, measured: median over every consecutive layer pair in every
     # column.  The configured value is what gmsh was asked for; this is what the
-    ratios = [b / a for hs in per_column for a, b in zip(hs, hs[1:]) if a > 0.0]
+    ratios = [b / a for hs in per_column for a, b in itertools.pairwise(hs) if a > 0.0]
     if ratios:
         out["growth_ratio_median"] = float(np.median(ratios))
         out["growth_ratio_max"] = float(np.max(ratios))
@@ -540,9 +542,9 @@ def measure_3d(path, wall_markers, symmetry_marker, farfield_marker, farfield_ce
     prisms = volume.get(PRISM, np.zeros((0, 6), dtype=np.int64))
     out = {
         "mesh_path": path,
-        "n_nodes": int(len(coords)),
-        "n_tets": int(len(tets)),
-        "n_prisms": int(len(prisms)),
+        "n_nodes": len(coords),
+        "n_tets": len(tets),
+        "n_prisms": len(prisms),
         "other_volume_types": sorted(int(k) for k in volume if k not in (TET, PRISM)),
         "n_cells": int(sum(len(v) for v in volume.values())),
         "markers": {k: int(sum(len(v) for v in m.values())) for k, m in markers.items()},
@@ -573,11 +575,11 @@ def measure_3d(path, wall_markers, symmetry_marker, farfield_marker, farfield_ce
         edges, counts = edge_counts(wall)
         on_sym = np.all(np.abs(coords[edges][:, :, 1]) <= symmetry_tol, axis=1)
         out.update(
-            wall_edges=int(len(edges)),
+            wall_edges=len(edges),
             wall_edges_open=int(((counts != 2) & ~on_sym).sum()),
             wall_edges_on_symmetry=int(on_sym.sum()),
             wall_symmetry_edges_bad=int(((counts != 1) & on_sym).sum()),
-            wall_nodes=int(len(np.unique(wall))),
+            wall_nodes=len(np.unique(wall)),
         )
         wall_nodes = np.unique(wall)
         out.update(
