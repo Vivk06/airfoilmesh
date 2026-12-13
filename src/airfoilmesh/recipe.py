@@ -13,14 +13,12 @@ class RecipeError(ValueError):
     """A recipe or CLI value is missing, unknown, or inconsistent."""
 
 
-
 @dataclass(frozen=True)
 class ExtractStepConfig:
     """``[mesh.extract]``: wall markers of an SU2 mesh (path relative to the recipe file)."""
 
     mesh: str
     markers: tuple[str, ...]
-
 
 
 @dataclass(frozen=True)
@@ -35,11 +33,9 @@ class AirfoilStepConfig:
     spacing_ratio: float | None = None
 
 
-
 def estimate_skin_friction(reynolds):
     """Flat-plate skin friction ``C_f = 0.026 Re**(-1/7)``."""
     return 0.026 * reynolds ** (-1.0 / 7.0)
-
 
 
 def first_height_from_yplus(reynolds, target_yplus):
@@ -47,11 +43,11 @@ def first_height_from_yplus(reynolds, target_yplus):
     return target_yplus / (reynolds * math.sqrt(estimate_skin_friction(reynolds) / 2.0))
 
 
-
 def estimate_yplus(reynolds, first_cell_height):
     """Wall y+ of a first cell height (the inverse of :func:`first_height_from_yplus`)."""
-    return first_cell_height * reynolds * math.sqrt(estimate_skin_friction(reynolds) / 2.0)
-
+    return (
+        first_cell_height * reynolds * math.sqrt(estimate_skin_friction(reynolds) / 2.0)
+    )
 
 
 @dataclass(frozen=True)
@@ -96,7 +92,11 @@ class Mesh2DStepConfig:
 
     def wall_markers(self):
         """The wall marker names, forward group first."""
-        return [self.wall_marker] if self.wall_aft_marker is None else [self.wall_marker, self.wall_aft_marker]
+        return (
+            [self.wall_marker]
+            if self.wall_aft_marker is None
+            else [self.wall_marker, self.wall_aft_marker]
+        )
 
     def gmsh_kwargs(self):
         height, ratio = self.first_cell_height, self.growth_ratio
@@ -108,14 +108,40 @@ class Mesh2DStepConfig:
                 depth += height * ratio ** (layers - 1)
             thickness = depth
         else:
-            thickness = height * layers if ratio == 1 else height * (ratio ** layers - 1) / (ratio - 1)
-        values = {key: getattr(self, key) for key in (
-            "first_cell_height", "growth_ratio", "fan_angle_deg", "fan_elements", "farfield_radius",
-            "farfield_meshsize", "near_meshsize", "far_growth_slope", "wall_marker", "farfield_marker",
-            "farfield_center", "wall_meshsize", "wake_length", "wake_angles_deg", "wake_meshsize",
-            "wake_stream_slope", "wall_split_xc", "wall_aft_marker")}
-        values.update(n_bl_layers=layers, bl_thickness=thickness, wall_meshsize=self.wall_meshsize or None,
-                      wake_length=self.wake_length or 0.0)
+            thickness = (
+                height * layers
+                if ratio == 1
+                else height * (ratio**layers - 1) / (ratio - 1)
+            )
+        values = {
+            key: getattr(self, key)
+            for key in (
+                "first_cell_height",
+                "growth_ratio",
+                "fan_angle_deg",
+                "fan_elements",
+                "farfield_radius",
+                "farfield_meshsize",
+                "near_meshsize",
+                "far_growth_slope",
+                "wall_marker",
+                "farfield_marker",
+                "farfield_center",
+                "wall_meshsize",
+                "wake_length",
+                "wake_angles_deg",
+                "wake_meshsize",
+                "wake_stream_slope",
+                "wall_split_xc",
+                "wall_aft_marker",
+            )
+        }
+        values.update(
+            n_bl_layers=layers,
+            bl_thickness=thickness,
+            wall_meshsize=self.wall_meshsize or None,
+            wake_length=self.wake_length or 0.0,
+        )
         if self.wake is not None and self.wake.get("enabled"):
             values["wake_guide"] = self.wake
         return values
@@ -149,11 +175,18 @@ class Mesh3DStepConfig:
 
     @property
     def markers(self):
-        return (self.wing_marker, self.tip_marker, self.symmetry_marker, self.farfield_marker)
+        return (
+            self.wing_marker,
+            self.tip_marker,
+            self.symmetry_marker,
+            self.farfield_marker,
+        )
 
     def generate_kwargs(self, level):
         if level not in self.level_scale:
-            raise RecipeError(f"--level {level!r} is not in [mesh.mesh3d] level_scale {sorted(self.level_scale)}")
+            raise RecipeError(
+                f"--level {level!r} is not in [mesh.mesh3d] level_scale {sorted(self.level_scale)}"
+            )
         kw = {
             k: getattr(self, k)
             for k in (
@@ -180,13 +213,17 @@ class Mesh3DStepConfig:
         return kw
 
 
-
-STEPS = {"extract": ExtractStepConfig, "airfoil": AirfoilStepConfig,
-         "mesh2d": Mesh2DStepConfig, "mesh3d": Mesh3DStepConfig}
+STEPS = {
+    "extract": ExtractStepConfig,
+    "airfoil": AirfoilStepConfig,
+    "mesh2d": Mesh2DStepConfig,
+    "mesh3d": Mesh3DStepConfig,
+}
 _PAIRS = ("wake_angles_deg",)
 _INTS = ("n_points", "n_bl_layers", "fan_elements")
 _OUTPUT_FIELDS = ("airfoil", "topology")
 SIDECAR_SUFFIXES = (".msh", ".vtu", "_markers.vtu")
+
 
 @dataclass(frozen=True)
 class Resolved:
@@ -194,9 +231,10 @@ class Resolved:
 
     step: str
     values: Any  # one of the STEPS dataclasses
-    sources: dict[str, str] = field(default_factory=dict)  # key -> 'cli' | 'recipe[:levels.<name>]'
+    sources: dict[str, str] = field(
+        default_factory=dict
+    )  # key -> 'cli' | 'recipe[:levels.<name>]'
     recipe: str | None = None
-
 
 
 def flag(key):
@@ -205,7 +243,6 @@ def flag(key):
     if "." in key:
         return "recipe only"
     return "--" + key.replace("_", "-")
-
 
 
 def load_recipe(path):
@@ -230,15 +267,15 @@ def load_recipe(path):
             raise RecipeError(f"{path}: [mesh.wing3d] was retired; use [mesh.mesh3d]")
         raise RecipeError(f"{path}: unknown recipe step(s) {unknown}")
     if "topology" in mesh.get("mesh2d", {}) or "cgrid" in mesh.get("mesh2d", {}):
-        raise RecipeError(f"{path}: [mesh.mesh2d] C-grid and topology keys were retired; use unstructured mesh2d")
+        raise RecipeError(
+            f"{path}: [mesh.mesh2d] C-grid and topology keys were retired; use unstructured mesh2d"
+        )
     return mesh
-
 
 
 def recipe_dir(path):
     """Directory that every relative path in the recipe file ``path`` resolves against."""
     return os.path.dirname(os.path.abspath(path))
-
 
 
 def levels(recipe, steps=None):
@@ -250,7 +287,6 @@ def levels(recipe, steps=None):
     return names
 
 
-
 def _level_table(step, table, level, recipe_path):
     """``table`` with ``levels.<level>`` merged over it (nested tables merge per key)."""
     table = dict(table)
@@ -258,14 +294,15 @@ def _level_table(step, table, level, recipe_path):
     if level is None or not tables:
         return table
     if level not in tables:
-        raise RecipeError(f"{recipe_path}: --level {level!r} is not in [mesh.{step}.levels] {sorted(tables)}")
+        raise RecipeError(
+            f"{recipe_path}: --level {level!r} is not in [mesh.{step}.levels] {sorted(tables)}"
+        )
     for key, value in tables[level].items():
         if isinstance(value, dict) and isinstance(table.get(key), dict):
             table[key] = {**table[key], **value}
         else:
             table[key] = value
     return table
-
 
 
 def output_path(recipe, recipe_path, kind, level=None, base_dir=None, topology=None):
@@ -293,7 +330,9 @@ def output_path(recipe, recipe_path, kind, level=None, base_dir=None, topology=N
         if topology is not None:
             fields["topology"] = topology
     try:
-        name = outputs[kind].format(level=level, nodes="{nodes}", wall="{wall}", **fields)
+        name = outputs[kind].format(
+            level=level, nodes="{nodes}", wall="{wall}", **fields
+        )
     except KeyError as exc:
         raise RecipeError(
             f"{recipe_path}: [mesh.outputs] {kind} uses {exc}, which is none of airfoil, topology, level, nodes, wall"
@@ -304,11 +343,9 @@ def output_path(recipe, recipe_path, kind, level=None, base_dir=None, topology=N
     return os.path.normpath(os.path.join(base, name))
 
 
-
 def nodes_token(npoin):
     """``NPOIN`` in thousands, rounded half up, with a ``k`` suffix (6549 -> ``7k``)."""
     return f"{int(npoin / 1000 + 0.5)}k"
-
 
 
 def wall_token(n_wall):
@@ -316,11 +353,9 @@ def wall_token(n_wall):
     return f"w{n_wall}" if n_wall < 10000 else f"w{int(n_wall / 1000 + 0.5)}k"
 
 
-
 def pending_path(pattern):
     """``pattern`` with ``{nodes}`` and ``{wall}`` replaced by a placeholder: where a step writes first."""
     return pattern.replace("{nodes}", "pending").replace("{wall}", "pending")
-
 
 
 def name_written_mesh(written, pattern, wall_markers, level=None):
@@ -337,10 +372,14 @@ def name_written_mesh(written, pattern, wall_markers, level=None):
     _, npoin, markers, _ = scan_mesh(written)
     missing = [m for m in wall_markers if m not in markers]
     if missing:
-        raise RecipeError(f"{written}: wall marker(s) {missing} not in the mesh {sorted(markers)}")
+        raise RecipeError(
+            f"{written}: wall marker(s) {missing} not in the mesh {sorted(markers)}"
+        )
     wall = wall_token(len({n for m in wall_markers for n in markers[m]}))
     if level is not None and level != wall:
-        raise RecipeError(f"level {level!r}: the written mesh has wall token {wall!r}; rename the level to {wall}")
+        raise RecipeError(
+            f"level {level!r}: the written mesh has wall token {wall!r}; rename the level to {wall}"
+        )
     final = pattern.replace("{nodes}", nodes_token(npoin)).replace("{wall}", wall)
     if final == written:
         return final
@@ -350,7 +389,6 @@ def name_written_mesh(written, pattern, wall_markers, level=None):
         if os.path.isfile(stem + suffix):
             os.replace(stem + suffix, final_stem + suffix)
     return final
-
 
 
 def resolve(step, recipe_path, cli, enable=False, level=None):
@@ -369,8 +407,12 @@ def resolve(step, recipe_path, cli, enable=False, level=None):
     unknown = sorted(set(table) - known - {"enabled", "quality", "attempts"})
     if unknown:
         if step == "mesh2d" and ("topology" in unknown or "cgrid" in unknown):
-            raise RecipeError("[mesh.mesh2d] C-grid and topology keys were retired; use the unstructured mesh2d step")
-        raise RecipeError(f"[mesh.{step}] unknown key(s) {unknown}; allowed: {sorted(known)}")
+            raise RecipeError(
+                "[mesh.mesh2d] C-grid and topology keys were retired; use the unstructured mesh2d step"
+            )
+        raise RecipeError(
+            f"[mesh.{step}] unknown key(s) {unknown}; allowed: {sorted(known)}"
+        )
     on = table.get("enabled") is True or enable
     if not on:
         raise RecipeError(
@@ -390,16 +432,48 @@ def resolve(step, recipe_path, cli, enable=False, level=None):
     required = {
         "extract": ("mesh", "markers"),
         "airfoil": ("source", "n_points", "spacing", "te"),
-        "mesh2d": ("first_cell_height", "growth_ratio", "fan_angle_deg", "fan_elements",
-                   "farfield_radius", "farfield_meshsize", "near_meshsize", "far_growth_slope",
-                   "wall_meshsize", "wall_marker", "farfield_marker", "farfield_center"),
-        "mesh3d": ("span", "tip", "farfield_radius", "farfield_center", "wall_size",
-                   "le_size", "te_size", "tip_size", "far_size", "size_growth",
-                   "edge_band", "te_band", "te_normal_scale", "edge_distance",
-                   "level_scale", "wing_marker", "tip_marker", "symmetry_marker", "farfield_marker"),
+        "mesh2d": (
+            "first_cell_height",
+            "growth_ratio",
+            "fan_angle_deg",
+            "fan_elements",
+            "farfield_radius",
+            "farfield_meshsize",
+            "near_meshsize",
+            "far_growth_slope",
+            "wall_meshsize",
+            "wall_marker",
+            "farfield_marker",
+            "farfield_center",
+        ),
+        "mesh3d": (
+            "span",
+            "tip",
+            "farfield_radius",
+            "farfield_center",
+            "wall_size",
+            "le_size",
+            "te_size",
+            "tip_size",
+            "far_size",
+            "size_growth",
+            "edge_band",
+            "te_band",
+            "te_normal_scale",
+            "edge_distance",
+            "level_scale",
+            "wing_marker",
+            "tip_marker",
+            "symmetry_marker",
+            "farfield_marker",
+        ),
     }[step]
     gaps = [key for key in required if merged.get(key) is None]
-    if step == "mesh2d" and merged.get("bl_thickness") is None and merged.get("n_bl_layers") is None:
+    if (
+        step == "mesh2d"
+        and merged.get("bl_thickness") is None
+        and merged.get("n_bl_layers") is None
+    ):
         gaps.append("bl_thickness or n_bl_layers")
     if gaps:
         raise RecipeError(f"[mesh.{step}] missing values: {gaps}")
@@ -407,9 +481,18 @@ def resolve(step, recipe_path, cli, enable=False, level=None):
         if merged.get(key) is not None:
             pair = tuple(float(v) for v in merged[key])
             if len(pair) != 2 or not pair[0] < pair[1]:
-                raise RecipeError(f"[mesh.{step}] {key} must be [low, high] with low < high; got {merged[key]!r}")
+                raise RecipeError(
+                    f"[mesh.{step}] {key} must be [low, high] with low < high; got {merged[key]!r}"
+                )
             merged[key] = pair
-    for key in ("le_spacing", "te_spacing", "spacing_ratio", "wake_length", "wake_meshsize", "wake_stream_slope"):
+    for key in (
+        "le_spacing",
+        "te_spacing",
+        "spacing_ratio",
+        "wake_length",
+        "wake_meshsize",
+        "wake_stream_slope",
+    ):
         if merged.get(key) is not None:
             merged[key] = float(merged[key])
     for key in _INTS:
@@ -419,7 +502,11 @@ def resolve(step, recipe_path, cli, enable=False, level=None):
         markers = merged["markers"]
         merged["markers"] = (markers,) if isinstance(markers, str) else tuple(markers)
     if step == "airfoil":
-        given = [k for k in ("le_spacing", "te_spacing", "spacing_ratio") if merged.get(k) is not None]
+        given = [
+            k
+            for k in ("le_spacing", "te_spacing", "spacing_ratio")
+            if merged.get(k) is not None
+        ]
         if merged["spacing"] != "bigeometric" and given:
             raise RecipeError(
                 f'[mesh.airfoil] {given} apply to spacing = "bigeometric" only: the '
@@ -433,13 +520,21 @@ def resolve(step, recipe_path, cli, enable=False, level=None):
                     f"stated together; missing "
                     f"{sorted({'le_spacing', 'te_spacing', 'spacing_ratio'} - set(given))}"
                 )
-            if not (merged["le_spacing"] > 0 and merged["te_spacing"] > 0 and merged["spacing_ratio"] > 1):
-                raise RecipeError("[mesh.airfoil] le_spacing and te_spacing must be > 0 and spacing_ratio > 1")
+            if not (
+                merged["le_spacing"] > 0
+                and merged["te_spacing"] > 0
+                and merged["spacing_ratio"] > 1
+            ):
+                raise RecipeError(
+                    "[mesh.airfoil] le_spacing and te_spacing must be > 0 and spacing_ratio > 1"
+                )
     if step == "mesh2d":
         if merged.get("wake") is not None:
             guide = dict(merged["wake"])
             if (merged.get("wake_length") or 0) > 0:
-                raise RecipeError("[mesh.mesh2d.wake] cannot be combined with wake_length > 0")
+                raise RecipeError(
+                    "[mesh.mesh2d.wake] cannot be combined with wake_length > 0"
+                )
             allowed = {
                 "enabled",
                 "mode",
@@ -464,9 +559,13 @@ def resolve(step, recipe_path, cli, enable=False, level=None):
                 guide.setdefault("cells_across", 20)
                 guide.setdefault("spread", 0.05)
                 if guide["mode"] != "isotropic":
-                    raise RecipeError("[mesh.mesh2d.wake] only mode = 'isotropic' is supported")
+                    raise RecipeError(
+                        "[mesh.mesh2d.wake] only mode = 'isotropic' is supported"
+                    )
                 if "alpha_deg" not in guide or "length" not in guide:
-                    raise RecipeError("[mesh.mesh2d.wake] alpha_deg and length are required")
+                    raise RecipeError(
+                        "[mesh.mesh2d.wake] alpha_deg and length are required"
+                    )
                 if guide.get("b_te") is None and merged.get("reynolds") is None:
                     raise RecipeError("[mesh.mesh2d.wake] reynolds or b_te is required")
                 guide["reynolds"] = merged.get("reynolds")
@@ -475,26 +574,48 @@ def resolve(step, recipe_path, cli, enable=False, level=None):
                         guide[key] = float(guide[key])
                 if not math.isfinite(guide["alpha_deg"]):
                     raise RecipeError("[mesh.mesh2d.wake] alpha_deg must be finite")
-                if any(not math.isfinite(guide[k]) or guide[k] <= 0 for k in ("length", "turn_length")):
-                    raise RecipeError("[mesh.mesh2d.wake] length and turn_length must be finite and > 0")
+                if any(
+                    not math.isfinite(guide[k]) or guide[k] <= 0
+                    for k in ("length", "turn_length")
+                ):
+                    raise RecipeError(
+                        "[mesh.mesh2d.wake] length and turn_length must be finite and > 0"
+                    )
                 if guide["turn_length"] > guide["length"]:
-                    raise RecipeError("[mesh.mesh2d.wake] turn_length must be <= length")
+                    raise RecipeError(
+                        "[mesh.mesh2d.wake] turn_length must be <= length"
+                    )
                 if not math.isfinite(guide["spread"]) or guide["spread"] < 0:
-                    raise RecipeError("[mesh.mesh2d.wake] spread must be finite and >= 0")
-                if guide.get("b_te") is not None and (not math.isfinite(guide["b_te"]) or guide["b_te"] <= 0):
+                    raise RecipeError(
+                        "[mesh.mesh2d.wake] spread must be finite and >= 0"
+                    )
+                if guide.get("b_te") is not None and (
+                    not math.isfinite(guide["b_te"]) or guide["b_te"] <= 0
+                ):
                     raise RecipeError("[mesh.mesh2d.wake] b_te must be finite and > 0")
                 if type(guide["cells_across"]) is not int or guide["cells_across"] < 1:
-                    raise RecipeError("[mesh.mesh2d.wake] cells_across must be an integer >= 1")
-                slope = merged["far_growth_slope"] * (1 + guide["spread"]) + 2 * guide["spread"] / guide["cells_across"]
+                    raise RecipeError(
+                        "[mesh.mesh2d.wake] cells_across must be an integer >= 1"
+                    )
+                slope = (
+                    merged["far_growth_slope"] * (1 + guide["spread"])
+                    + 2 * guide["spread"] / guide["cells_across"]
+                )
                 if slope > 1:
-                    raise RecipeError("[mesh.mesh2d.wake] size gradient exceeds 1; reduce far_growth_slope or spread")
+                    raise RecipeError(
+                        "[mesh.mesh2d.wake] size gradient exceeds 1; reduce far_growth_slope or spread"
+                    )
                 if "layers_length" in guide or "min_cells_across" in guide:
                     raise RecipeError(
                         "[mesh.mesh2d.wake] layers_length and min_cells_across are not supported in isotropic mode"
                     )
             merged["wake"] = guide
         if (merged.get("wake_length") or 0) > 0:
-            gaps = [k for k in ("wake_angles_deg", "wake_meshsize", "wake_stream_slope") if merged.get(k) is None]
+            gaps = [
+                k
+                for k in ("wake_angles_deg", "wake_meshsize", "wake_stream_slope")
+                if merged.get(k) is None
+            ]
             if gaps:
                 raise RecipeError(f"[mesh.mesh2d] wake_length > 0 also needs {gaps}")
         merged["farfield_center"] = tuple(float(v) for v in merged["farfield_center"])
@@ -505,19 +626,27 @@ def resolve(step, recipe_path, cli, enable=False, level=None):
             try:
                 split_x = float(split_x)
             except TypeError, ValueError:
-                raise RecipeError(f"[mesh.mesh2d] wall_split_xc = {split_x!r} is not a number") from None
+                raise RecipeError(
+                    f"[mesh.mesh2d] wall_split_xc = {split_x!r} is not a number"
+                ) from None
             if not (math.isfinite(split_x) and 0.0 < split_x < 1.0):
-                raise RecipeError(f"[mesh.mesh2d] wall_split_xc = {split_x} must be finite and in (0, 1)")
+                raise RecipeError(
+                    f"[mesh.mesh2d] wall_split_xc = {split_x} must be finite and in (0, 1)"
+                )
             if aft is not None:
                 if not isinstance(aft, str) or not aft.strip():
-                    raise RecipeError("[mesh.mesh2d] wall_aft_marker must be a nonempty name")
+                    raise RecipeError(
+                        "[mesh.mesh2d] wall_aft_marker must be a nonempty name"
+                    )
                 if aft in (merged["wall_marker"], merged["farfield_marker"]):
                     raise RecipeError(
                         f"[mesh.mesh2d] wall_aft_marker = {aft!r} must differ from wall_marker and farfield_marker"
                     )
             merged["wall_split_xc"] = float(split_x)
         if merged["first_cell_height"] <= 0 or merged["growth_ratio"] < 1:
-            raise RecipeError("first_cell_height must be positive and growth_ratio >= 1")
+            raise RecipeError(
+                "first_cell_height must be positive and growth_ratio >= 1"
+            )
         return Resolved(step, cls(**merged), sources, recipe_path)
     if step == "mesh3d":
         merged["farfield_center"] = tuple(float(v) for v in merged["farfield_center"])
@@ -530,7 +659,9 @@ def resolve(step, recipe_path, cli, enable=False, level=None):
                 f"[mesh.mesh3d] edge_distance={merged['edge_distance']!r} must be one of {list(EDGE_DISTANCES)}"
             )
         if merged["tip"] not in Mesh3DStepConfig.TIPS:
-            raise RecipeError(f"[mesh.mesh3d] tip={merged['tip']!r} must be one of {list(Mesh3DStepConfig.TIPS)}")
+            raise RecipeError(
+                f"[mesh.mesh3d] tip={merged['tip']!r} must be one of {list(Mesh3DStepConfig.TIPS)}"
+            )
         sizes = (
             "span",
             "farfield_radius",
@@ -545,7 +676,11 @@ def resolve(step, recipe_path, cli, enable=False, level=None):
             "te_normal_scale",
         )
         bad = [k for k in sizes if not float(merged[k]) > 0.0]
-        bad += [f"level_scale.{k}" for k, v in merged["level_scale"].items() if not float(v) > 0.0]
+        bad += [
+            f"level_scale.{k}"
+            for k, v in merged["level_scale"].items()
+            if not float(v) > 0.0
+        ]
         if bad:
             raise RecipeError(f"[mesh.mesh3d] {bad} must be > 0")
         if not merged["wall_size"] <= merged["far_size"]:
@@ -554,7 +689,6 @@ def resolve(step, recipe_path, cli, enable=False, level=None):
             raise RecipeError("[mesh.mesh3d] te_band must be >= edge_band")
         return Resolved(step, cls(**merged), sources, recipe_path)
     return Resolved(step, cls(**merged), sources, recipe_path)
-
 
 
 def _derive_first_height(merged, sources):
@@ -572,7 +706,6 @@ def _derive_first_height(merged, sources):
         sources["first_cell_height"] = "derived from reynolds and target_yplus"
 
 
-
 def sha256(path):
     """Hex SHA-256 of a file; the run directory records it for its seed meshes."""
     h = hashlib.sha256()
@@ -580,4 +713,3 @@ def sha256(path):
         for chunk in iter(lambda: fh.read(1 << 20), b""):
             h.update(chunk)
     return h.hexdigest()
-

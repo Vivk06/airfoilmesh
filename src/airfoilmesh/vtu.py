@@ -10,12 +10,13 @@ def _fmt_array(arr, nc):
     flat = arr.ravel()
     lines = []
     per_line = max(nc, 6)
-    fmt = (lambda v: str(int(v))) if flat.dtype.kind in "iu" else (lambda v: f"{v:.10g}")
+    fmt = (
+        (lambda v: str(int(v))) if flat.dtype.kind in "iu" else (lambda v: f"{v:.10g}")
+    )
     for i in range(0, len(flat), per_line):
         chunk = flat[i : i + per_line]
         lines.append(" ".join(fmt(v) for v in chunk))
     return "\n".join(lines)
-
 
 
 def _typed_array(name, arr):
@@ -32,9 +33,15 @@ def _typed_array(name, arr):
     ]
 
 
-
 def _write_vtk_xml(
-    path, vtk_type, points, connectivity_block, point_data=None, n_cells=0, cell_data=None, field_data=None
+    path,
+    vtk_type,
+    points,
+    connectivity_block,
+    point_data=None,
+    n_cells=0,
+    cell_data=None,
+    field_data=None,
 ):
     """Write an ASCII VTK XML file.
 
@@ -66,7 +73,9 @@ def _write_vtk_xml(
         for name, arr in point_data.items():
             arr = np.asarray(arr)
             nc = arr.shape[1] if arr.ndim == 2 else 1
-            lines.append(f'<DataArray type="Float64" Name="{name}" NumberOfComponents="{nc}" format="ascii">')
+            lines.append(
+                f'<DataArray type="Float64" Name="{name}" NumberOfComponents="{nc}" format="ascii">'
+            )
             lines.append(_fmt_array(arr, nc))
             lines.append("</DataArray>")
         lines.append("</PointData>")
@@ -89,8 +98,9 @@ def _write_vtk_xml(
         f.write("\n".join(lines) + "\n")
 
 
-
-def write_unstructured(path, points, cells, cell_types, point_data=None, cell_data=None, field_data=None):
+def write_unstructured(
+    path, points, cells, cell_types, point_data=None, cell_data=None, field_data=None
+):
     """Write an ASCII VTU (UnstructuredGrid) file."""
     points = np.asarray(points, dtype=float)
     if points.ndim == 1:
@@ -133,4 +143,3 @@ def write_unstructured(path, points, cells, cell_types, point_data=None, cell_da
         cell_data=cell_data,
         field_data=field_data,
     )
-

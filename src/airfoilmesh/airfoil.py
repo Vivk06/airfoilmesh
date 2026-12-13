@@ -129,7 +129,17 @@ def naca4(code, n, spacing, te):
         x = np.linspace(0.0, 1.0, n)
     else:
         raise ValueError(f"naca4 spacing={spacing!r} must be cosine or uniform")
-    yt = 5.0 * t * (0.2969 * np.sqrt(x) - 0.1260 * x - 0.3516 * x**2 + 0.2843 * x**3 + NACA4_A4[te] * x**4)
+    yt = (
+        5.0
+        * t
+        * (
+            0.2969 * np.sqrt(x)
+            - 0.1260 * x
+            - 0.3516 * x**2
+            + 0.2843 * x**3
+            + NACA4_A4[te] * x**4
+        )
+    )
     if te == "closed":
         yt[-1] = 0.0  # the coefficients sum to 0; round-off leaves ~1e-17
     if m == 0.0 or p == 0.0:
@@ -137,7 +147,11 @@ def naca4(code, n, spacing, te):
         theta = np.zeros_like(x)
     else:
         fwd = x < p
-        yc = np.where(fwd, m / p**2 * (2 * p * x - x**2), m / (1 - p) ** 2 * ((1 - 2 * p) + 2 * p * x - x**2))
+        yc = np.where(
+            fwd,
+            m / p**2 * (2 * p * x - x**2),
+            m / (1 - p) ** 2 * ((1 - 2 * p) + 2 * p * x - x**2),
+        )
         dyc = np.where(fwd, 2 * m / p**2 * (p - x), 2 * m / (1 - p) ** 2 * (p - x))
         theta = np.arctan(dyc)
     xu, yu = x - yt * np.sin(theta), yc + yt * np.cos(theta)
@@ -236,7 +250,9 @@ _TE_TOL = 1e-12
 def coordinate_url(airfoil):
     """The UIUC coordinate URL of ``airfoil``; rejects a name outside ``[A-Za-z0-9_.-]``."""
     if not _NAME_PATTERN.match(airfoil) or airfoil.startswith("."):
-        raise ValueError(f"airfoil name {airfoil!r} must match [A-Za-z0-9_.-]+ and not start with a dot")
+        raise ValueError(
+            f"airfoil name {airfoil!r} must match [A-Za-z0-9_.-]+ and not start with a dot"
+        )
     return f"{UIUC_COORD_URL}/{airfoil}.dat"
 
 
@@ -293,9 +309,16 @@ def parse_coordinates(raw):
                 raise ValueError(f"non-numeric coordinate row {line.strip()!r}")
             rows.append(pair)
         if len(rows) != n_up + n_lo:
-            raise ValueError(f"Lednicer header states {n_up} + {n_lo} points but the file holds {len(rows)} rows")
+            raise ValueError(
+                f"Lednicer header states {n_up} + {n_lo} points but the file holds {len(rows)} rows"
+            )
         upper, lower = np.array(rows[:n_up]), np.array(rows[n_up:])
-        rows = np.vstack([upper[::-1], lower[1:] if np.allclose(lower[0], upper[0], atol=1e-6) else lower])
+        rows = np.vstack(
+            [
+                upper[::-1],
+                lower[1:] if np.allclose(lower[0], upper[0], atol=1e-6) else lower,
+            ]
+        )
     else:
         fmt = "selig"
         rows = []
@@ -436,7 +459,9 @@ def parse_te(te):
             raise ValueError(f"te={te!r}: keep takes no value")
         return form, None
     if not value:
-        raise ValueError(f"te={te!r}: {form} needs a value ({form}:<number>); none is assumed")
+        raise ValueError(
+            f"te={te!r}: {form} needs a value ({form}:<number>); none is assumed"
+        )
     try:
         number = float(value)
     except ValueError:
@@ -474,7 +499,9 @@ def close_trailing_edge(coords, blend):
     x_te = max(out[0, 0], out[-1, 0])
     chord = x_te - x_le
     if abs(out[0, 0] - out[-1, 0]) > 1e-4 * chord:
-        raise ValueError("close needs the two end points at the same x (a TE normal to the chord)")
+        raise ValueError(
+            "close needs the two end points at the same x (a TE normal to the chord)"
+        )
     if out[0, 1] == out[-1, 1]:
         out[0, 0] = out[-1, 0] = x_te
         return out
@@ -497,7 +524,9 @@ def _with_te(coords, te):
         except ValueError as exc:
             raise ValueError(f"te={te!r}: {exc}") from None
     af = _airfoil(coords)
-    edit = {"sharp": af.sharpenTE, "round": af.roundTE, "blunt": af.makeBluntTE}.get(form)
+    edit = {"sharp": af.sharpenTE, "round": af.roundTE, "blunt": af.makeBluntTE}.get(
+        form
+    )
     if edit is not None:
         try:
             edit(xCut=value)
@@ -530,11 +559,18 @@ def bigeometric_func_args(af, le_spacing, te_spacing, spacing_ratio):
     ratio = float(spacing_ratio)
     return [
         {"a1": te_u / s_le, "b1": le_u / s_le, "ra": ratio, "rb": ratio},
-        {"a1": le_u / (1.0 - s_le), "b1": te_u_end / (1.0 - s_le), "ra": ratio, "rb": ratio},
+        {
+            "a1": le_u / (1.0 - s_le),
+            "b1": te_u_end / (1.0 - s_le),
+            "ra": ratio,
+            "rb": ratio,
+        },
     ]
 
 
-def repanel(coords, n, spacing, te, le_spacing=None, te_spacing=None, spacing_ratio=None):
+def repanel(
+    coords, n, spacing, te, le_spacing=None, te_spacing=None, spacing_ratio=None
+):
     """Resample a section to ``n`` points with a ``prefoil`` spacing and TE edit.
 
     ``le_spacing``, ``te_spacing`` (chord units) and ``spacing_ratio`` set the
@@ -554,9 +590,15 @@ def repanel(coords, n, spacing, te, le_spacing=None, te_spacing=None, spacing_ra
             f"parameters"
         )
     af = _with_te(coords, te)
-    func_args = bigeometric_func_args(af, le_spacing, te_spacing, spacing_ratio) if all(given) else None
+    func_args = (
+        bigeometric_func_args(af, le_spacing, te_spacing, spacing_ratio)
+        if all(given)
+        else None
+    )
     pts = af.getSampledPts(
-        int(n), spacingFunc=bigeometric_spacing if all(given) else funcs[spacing], func_args=func_args
+        int(n),
+        spacingFunc=bigeometric_spacing if all(given) else funcs[spacing],
+        func_args=func_args,
     )
     if not af.closedCurve:
         pts = pts[:-1]  # prefoil appends the closing repeat

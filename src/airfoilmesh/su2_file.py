@@ -7,6 +7,7 @@ import numpy as np
 NODES_OF_TYPE = {3: 2, 5: 3, 9: 4, 10: 4, 12: 8, 13: 6, 14: 5}
 _VTK_NODES = NODES_OF_TYPE
 
+
 def read_mesh_header(mesh_path):
     """Dimensionality, sizes and marker inventory via header-only streaming (no full parse)."""
     header = {"ndim": None, "npoin": None, "nelem": None, "markers": {}}
@@ -40,7 +41,6 @@ def read_mesh_header(mesh_path):
     return header
 
 
-
 def scan_mesh(path, want_elements=False):
     """Header and sections of a ``.su2`` mesh: ``(ndim, npoin, markers, elements)``.
 
@@ -64,7 +64,12 @@ def scan_mesh(path, want_elements=False):
                     tokens = stream.readline().split()
                     if want_elements:
                         kind = int(tokens[0])
-                        elements.append((kind, [int(t) for t in tokens[1 : 1 + NODES_OF_TYPE[kind]]]))
+                        elements.append(
+                            (
+                                kind,
+                                [int(t) for t in tokens[1 : 1 + NODES_OF_TYPE[kind]]],
+                            )
+                        )
             elif key == "NPOIN":
                 npoin = int(rest.split()[0])
                 for _ in range(npoin):
@@ -77,7 +82,9 @@ def scan_mesh(path, want_elements=False):
                 nodes = []
                 for _ in range(int(count.split()[0])):
                     tokens = stream.readline().split()
-                    nodes.extend(int(t) for t in tokens[1 : 1 + NODES_OF_TYPE[int(tokens[0])]])
+                    nodes.extend(
+                        int(t) for t in tokens[1 : 1 + NODES_OF_TYPE[int(tokens[0])]]
+                    )
                 markers[name] = nodes
             line = stream.readline()
     if npoin is None or ndim is None:
@@ -85,15 +92,18 @@ def scan_mesh(path, want_elements=False):
     return ndim, npoin, markers, elements
 
 
-
 def read_point_rows(path, ndim, npoin):
     """The ``(npoin, ndim)`` coordinates of a ``.su2`` mesh's NPOIN block."""
     with open(path) as stream:
         for line in stream:
             if line.partition("=")[0].strip() == "NPOIN":
-                return np.array([[float(t) for t in stream.readline().split()[:ndim]] for _ in range(npoin)])
+                return np.array(
+                    [
+                        [float(t) for t in stream.readline().split()[:ndim]]
+                        for _ in range(npoin)
+                    ]
+                )
     raise ValueError(f"{path}: no NPOIN block")
-
 
 
 def read_points(fh, npoin, ndim):
@@ -113,7 +123,6 @@ def read_points(fh, npoin, ndim):
     points = np.full((int(ids.max()) + 1 if npoin else 0, 3), np.nan)
     points[ids] = xyz
     return points
-
 
 
 def read_wall_surface(mesh_path, wall_markers):
@@ -153,7 +162,9 @@ def read_wall_surface(mesh_path, wall_markers):
                         etype = int(parts[0])
                         nn = {3: 2, 5: 3, 9: 4}.get(etype)
                         if nn is None:
-                            raise ValueError(f"{tag}: unsupported surface element type {etype}")
+                            raise ValueError(
+                                f"{tag}: unsupported surface element type {etype}"
+                            )
                         faces.append(tuple(int(p) for p in parts[1 : 1 + nn]))
                 else:
                     skip(n)
@@ -165,7 +176,6 @@ def read_wall_surface(mesh_path, wall_markers):
     return points, faces
 
 
-
 def triangulate_faces(points, faces):
     """``[p0, p1, p2]`` corner arrays for pyGeo ``surfFormat='point-point'``. Must be list, not tuple (DVCon constraint)."""
     p0, p1, p2 = [], [], []
@@ -175,7 +185,6 @@ def triangulate_faces(points, faces):
             p1.append(points[face[t]])
             p2.append(points[face[t + 1]])
     return [np.array(p0), np.array(p1), np.array(p2)]
-
 
 
 def parse_su2_mesh(mesh_path):
@@ -228,11 +237,9 @@ def parse_su2_mesh(mesh_path):
     return points, elements, markers
 
 
-
 def list_marker_names(marker_name):
     """``marker_name`` (one ``str`` or a sequence of names) as a list of names."""
     return [marker_name] if isinstance(marker_name, str) else list(marker_name)
-
 
 
 def collect_line_elements(markers, marker_name):
@@ -242,7 +249,6 @@ def collect_line_elements(markers, marker_name):
     if missing:
         raise KeyError(f"marker(s) {missing} not in mesh; it has {sorted(markers)}")
     return [e for n in names for e in markers[n]]
-
 
 
 def get_loop_order(mesh_path, marker_name):
@@ -307,7 +313,6 @@ def get_loop_order(mesh_path, marker_name):
     return gid_sorted, loop_perm
 
 
-
 def extract_baseline_surface(mesh_path, marker_name):
     """Extract baseline surface coordinates in gid-sorted order (x_aero layout).
 
@@ -320,7 +325,6 @@ def extract_baseline_surface(mesh_path, marker_name):
         nodes.add(e[2])
     gid_sorted = sorted(nodes)
     return np.array([points[g] for g in gid_sorted])
-
 
 
 def _vtk_cells(elements, index, what):
@@ -337,8 +341,9 @@ def _vtk_cells(elements, index, what):
     return cells, np.array(cell_types, dtype=int)
 
 
-
-def su2_mesh_to_vtu(su2_path, vtu_path, boundary_path=None, markers=None, merged_path=None):
+def su2_mesh_to_vtu(
+    su2_path, vtu_path, boundary_path=None, markers=None, merged_path=None
+):
     """Convert an SU2 mesh to a mesh-only VTU (no flow field) for ParaView.
 
     Point ids are mapped to contiguous VTU indices in id order. With
@@ -415,4 +420,3 @@ def su2_mesh_to_vtu(su2_path, vtu_path, boundary_path=None, markers=None, merged
             for i, t in enumerate(tags)
         ],
     }
-

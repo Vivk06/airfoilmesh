@@ -11,12 +11,16 @@ QUAD = 9
 TET = 10
 PRISM = 13
 
+
 def _wall_nodes_and_edges(markers, wall_marker):
     """Nodes (shared nodes once) and edges of one wall marker or of several joined."""
-    edges = [(e[1], e[2]) for name in list_marker_names(wall_marker) for e in markers.get(name, ())]
+    edges = [
+        (e[1], e[2])
+        for name in list_marker_names(wall_marker)
+        for e in markers.get(name, ())
+    ]
     nodes = {n for e in edges for n in e}
     return nodes, edges
-
 
 
 def count_orientations(coords, elements):
@@ -33,15 +37,15 @@ def count_orientations(coords, elements):
         xy = coords[np.asarray(cells)]
         areas.append(
             0.5
-            * (xy[:, :, 0] * np.roll(xy[:, :, 1], -1, axis=1) - xy[:, :, 1] * np.roll(xy[:, :, 0], -1, axis=1)).sum(
-                axis=1
-            )
+            * (
+                xy[:, :, 0] * np.roll(xy[:, :, 1], -1, axis=1)
+                - xy[:, :, 1] * np.roll(xy[:, :, 0], -1, axis=1)
+            ).sum(axis=1)
         )
     if not areas:
         return 0, 0, 0
     area = np.concatenate(areas)
     return int((area > 0.0).sum()), int((area < 0.0).sum()), int((area == 0.0).sum())
-
 
 
 def signed_areas(coords, elements):
@@ -52,7 +56,6 @@ def signed_areas(coords, elements):
             x, y = coords[nodes, 0], coords[nodes, 1]
             areas[k] = 0.5 * float(np.sum(x * np.roll(y, -1) - np.roll(x, -1) * y))
     return areas
-
 
 
 def _edge_to_quads(elements):
@@ -68,7 +71,6 @@ def _edge_to_quads(elements):
     return index
 
 
-
 def _walk_column(edge, edge_quads, max_layers=500):
     """Layer heights for one wall segment, from the wall outward."""
     heights = []
@@ -76,7 +78,9 @@ def _walk_column(edge, edge_quads, max_layers=500):
     seen = set()
     for _ in range(max_layers):
         key = frozenset(current)
-        candidates = [q for q in edge_quads.get(key, ()) if tuple(sorted(q)) not in seen]
+        candidates = [
+            q for q in edge_quads.get(key, ()) if tuple(sorted(q)) not in seen
+        ]
         if not candidates:
             break
         quad = candidates[0]
@@ -84,14 +88,15 @@ def _walk_column(edge, edge_quads, max_layers=500):
         # The opposite edge of a quad (n0,n1,n2,n3) across edge (n0,n1) is
         # (n2,n3); find where `current` sits in the cyclic order first.
         try:
-            i = next(k for k in range(4) if {quad[k], quad[(k + 1) % 4]} == set(current))
+            i = next(
+                k for k in range(4) if {quad[k], quad[(k + 1) % 4]} == set(current)
+            )
         except StopIteration:  # pragma: no cover
             break
         outer = (quad[(k := (i + 2) % 4)], quad[(k + 1) % 4])
         heights.append((current, outer))
         current = outer
     return heights
-
 
 
 def _midpoint_distances(columns, coords):
@@ -105,7 +110,6 @@ def _midpoint_distances(columns, coords):
             hs.append(float(np.linalg.norm(b - a)))
         per_column.append(hs)
     return per_column
-
 
 
 def _equiangle_skew(poly):
@@ -125,7 +129,6 @@ def _equiangle_skew(poly):
     return float(max((hi - ideal) / (180.0 - ideal), (ideal - lo) / ideal))
 
 
-
 def corner_jacobians(coords, elements):
     """``(min raw corner cross product, min corner sine)`` over every cell, orientation-consistent.
 
@@ -143,12 +146,13 @@ def corner_jacobians(coords, elements):
         xy = coords[np.asarray(cells)]
         nxt, prv = np.roll(xy, -1, axis=1) - xy, xy - np.roll(xy, 1, axis=1)
         cross = sign * (prv[:, :, 0] * nxt[:, :, 1] - prv[:, :, 1] * nxt[:, :, 0])
-        norms = np.hypot(prv[:, :, 0], prv[:, :, 1]) * np.hypot(nxt[:, :, 0], nxt[:, :, 1])
+        norms = np.hypot(prv[:, :, 0], prv[:, :, 1]) * np.hypot(
+            nxt[:, :, 0], nxt[:, :, 1]
+        )
         lo = min(lo, float(cross.min()))
         with np.errstate(divide="ignore", invalid="ignore"):
             lo_sine = min(lo_sine, float(np.nanmin(cross / norms)))
     return lo, lo_sine
-
 
 
 def _wall_normal_deviation(coords, elements, wall_edges):
@@ -167,7 +171,11 @@ def _wall_normal_deviation(coords, elements, wall_edges):
         nodes = e[1:4] if e[0] == TRI else e[1:5] if e[0] == QUAD else ()
         for i, a in enumerate(nodes):
             if a in off:
-                off[a].update(b for b in (nodes[i - 1], nodes[(i + 1) % len(nodes)]) if b not in nbr)
+                off[a].update(
+                    b
+                    for b in (nodes[i - 1], nodes[(i + 1) % len(nodes)])
+                    if b not in nbr
+                )
     dev = []
     for n, nb in nbr.items():
         if len(nb) != 2 or not off[n]:
@@ -182,7 +190,6 @@ def _wall_normal_deviation(coords, elements, wall_edges):
     return np.asarray(dev)
 
 
-
 def dual_orthogonality(coords, elements):
     """``(orthogonality_deg, midpoints, edges)`` of every edge of a 2D mesh, in SU2's sense.
 
@@ -193,7 +200,9 @@ def dual_orthogonality(coords, elements):
     """
     tails, heads, cents = [], [], []
     for etype, width in ((TRI, 3), (QUAD, 4)):
-        cells = np.asarray([e[1 : 1 + width] for e in elements if e[0] == etype], dtype=np.int64)
+        cells = np.asarray(
+            [e[1 : 1 + width] for e in elements if e[0] == etype], dtype=np.int64
+        )
         if not len(cells):
             continue
         tails.append(cells.ravel())
@@ -211,9 +220,14 @@ def dual_orthogonality(coords, elements):
     mid = 0.5 * (coords[lo[i0]] + coords[hi[i0]])
     face = np.where((count >= 2)[:, None], c[i1] - c[i0], c[i0] - mid)
     edge = coords[hi[i0]] - coords[lo[i0]]
-    cos = np.abs(np.einsum("ij,ij->i", edge, face)) / (np.hypot(*edge.T) * np.hypot(*face.T) + 1e-300)
-    return np.degrees(np.arccos(np.minimum(1.0, cos))), mid, np.column_stack([lo[i0], hi[i0]])
-
+    cos = np.abs(np.einsum("ij,ij->i", edge, face)) / (
+        np.hypot(*edge.T) * np.hypot(*face.T) + 1e-300
+    )
+    return (
+        np.degrees(np.arccos(np.minimum(1.0, cos))),
+        mid,
+        np.column_stack([lo[i0], hi[i0]]),
+    )
 
 
 def _conformity(coords, elements, markers, chord):
@@ -238,7 +252,6 @@ def _conformity(coords, elements, markers, chord):
     n_marked_interior = sum(1 for k in marked if count.get(k, 0) != 1)
     n_dup = len(KDTree(coords).query_pairs(1e-12 * chord))
     return n_over, n_open, n_marked_interior, n_dup
-
 
 
 def measure_2d(mesh_path, wall_marker="AIRFOIL"):
@@ -268,7 +281,9 @@ def measure_2d(mesh_path, wall_marker="AIRFOIL"):
     empty = [name for name in list_marker_names(wall_marker) if not markers.get(name)]
     if empty:
         out["error"] = (
-            f"marker {empty[0]!r} is missing or empty" if len(empty) == 1 else f"markers {empty!r} are missing or empty"
+            f"marker {empty[0]!r} is missing or empty"
+            if len(empty) == 1
+            else f"markers {empty!r} are missing or empty"
         )
         return out
 
@@ -294,7 +309,9 @@ def measure_2d(mesh_path, wall_marker="AIRFOIL"):
     )
     jac, jac_sine = corner_jacobians(coords, elements)
     chord = float(np.ptp(coords[sorted(wall_nodes), 0])) if wall_nodes else 1.0
-    n_over, n_open, n_marked_interior, n_dup = _conformity(coords, elements, markers, chord)
+    n_over, n_open, n_marked_interior, n_dup = _conformity(
+        coords, elements, markers, chord
+    )
     out.update(
         {
             "min_corner_jacobian": jac,
@@ -349,7 +366,11 @@ def measure_2d(mesh_path, wall_marker="AIRFOIL"):
     for e in elements:
         poly = coords[list(e[1:4])] if e[0] == TRI else coords[list(e[1:5])]
         areas.append(
-            0.5 * abs(np.dot(poly[:, 0], np.roll(poly[:, 1], -1)) - np.dot(poly[:, 1], np.roll(poly[:, 0], -1)))
+            0.5
+            * abs(
+                np.dot(poly[:, 0], np.roll(poly[:, 1], -1))
+                - np.dot(poly[:, 1], np.roll(poly[:, 0], -1))
+            )
         )
         s = _equiangle_skew(poly)
         skews.append(s)
@@ -357,7 +378,10 @@ def measure_2d(mesh_path, wall_marker="AIRFOIL"):
             quad_skews.append(s)
         # Edge-length aspect ratio.  Measured because it is what stalls a solve:
         # the local time step is set by an element's SMALLEST dimension, so a
-        edges = [np.linalg.norm(poly[(k + 1) % len(poly)] - poly[k]) for k in range(len(poly))]
+        edges = [
+            np.linalg.norm(poly[(k + 1) % len(poly)] - poly[k])
+            for k in range(len(poly))
+        ]
         lo = min(edges)
         if lo > 0.0:
             ratios_ar.append(max(edges) / lo)
@@ -386,11 +410,9 @@ def measure_2d(mesh_path, wall_marker="AIRFOIL"):
     return out
 
 
-
 def json_safe(measured):
     """The measurement without the raw per-element array, for a results file."""
     return {k: v for k, v in measured.items() if not k.startswith("_")}
-
 
 
 def read_su2(path):
@@ -411,7 +433,9 @@ def read_su2(path):
             i += 1
         elif line.startswith("NPOIN="):
             n = int(line.split("=")[1].split()[0])
-            block = np.array([ln.split() for ln in lines[i + 1 : i + 1 + n]], dtype=float)
+            block = np.array(
+                [ln.split() for ln in lines[i + 1 : i + 1 + n]], dtype=float
+            )
             ids = block[:, -1].astype(np.int64)
             coords = np.zeros((n, 3))
             coords[ids, :ndim] = block[:, :ndim]
@@ -432,7 +456,6 @@ def read_su2(path):
     return coords, volume, markers
 
 
-
 def _group(rows, with_id):
     out = {}
     for ln in rows:
@@ -443,18 +466,15 @@ def _group(rows, with_id):
     return {vtk: np.array(v, dtype=np.int64) for vtk, v in out.items()}
 
 
-
 def tet_volumes(coords, tets):
     p0, p1, p2, p3 = (coords[tets[:, j]] for j in range(4))
     return np.einsum("ij,ij->i", np.cross(p1 - p0, p2 - p0), p3 - p0) / 6.0
-
 
 
 def prism_volumes(coords, prisms):
     """Wedge (0,1,2 | 3,4,5) as three tetrahedra in a consistent orientation."""
     split = ([0, 1, 2, 3], [1, 2, 3, 4], [2, 3, 4, 5])
     return sum(tet_volumes(coords, prisms[:, s]) for s in split)
-
 
 
 def dihedral_angles(coords, tets):
@@ -465,16 +485,24 @@ def dihedral_angles(coords, tets):
     """
     p = [coords[tets[:, j]] for j in range(4)]
     out = []
-    for a, b, c, d in ((0, 1, 2, 3), (0, 2, 1, 3), (0, 3, 1, 2), (1, 2, 0, 3), (1, 3, 0, 2), (2, 3, 0, 1)):
+    for a, b, c, d in (
+        (0, 1, 2, 3),
+        (0, 2, 1, 3),
+        (0, 3, 1, 2),
+        (1, 2, 0, 3),
+        (1, 3, 0, 2),
+        (2, 3, 0, 1),
+    ):
         e = p[b] - p[a]
         e = e / np.linalg.norm(e, axis=1, keepdims=True)
         u, v = p[c] - p[a], p[d] - p[a]
         u = u - np.einsum("ij,ij->i", u, e)[:, None] * e
         v = v - np.einsum("ij,ij->i", v, e)[:, None] * e
-        cos = np.einsum("ij,ij->i", u, v) / (np.linalg.norm(u, axis=1) * np.linalg.norm(v, axis=1))
+        cos = np.einsum("ij,ij->i", u, v) / (
+            np.linalg.norm(u, axis=1) * np.linalg.norm(v, axis=1)
+        )
         out.append(np.degrees(np.arccos(np.clip(cos, -1.0, 1.0))))
     return np.stack(out, axis=1)
-
 
 
 def aspect_ratios(coords, tets):
@@ -496,11 +524,9 @@ def aspect_ratios(coords, tets):
     return circum / (3.0 * np.maximum(inradius, 1e-300))
 
 
-
 def _face_keys(tri, n_nodes):
     s = np.sort(tri, axis=1)
     return (s[:, 0] * n_nodes + s[:, 1]) * n_nodes + s[:, 2]
-
 
 
 def boundary_orientation(coords, tets, faces):
@@ -519,11 +545,15 @@ def boundary_orientation(coords, tets, faces):
     pos = np.minimum(pos, len(keys) - 1)
     found = keys[pos] == fk
     domain = other[pos]
-    p1, p2, p3, pd = coords[faces[:, 0]], coords[faces[:, 1]], coords[faces[:, 2]], coords[domain]
+    p1, p2, p3, pd = (
+        coords[faces[:, 0]],
+        coords[faces[:, 1]],
+        coords[faces[:, 2]],
+        coords[domain],
+    )
     vol = np.einsum("ij,ij->i", np.cross(p2 - p1, p3 - p1), pd - p1)
     good = found & (vol > 0.0)
     return int(good.sum()), int((found & ~(vol > 0.0)).sum()), int((~found).sum())
-
 
 
 def edge_counts(tri):
@@ -534,8 +564,14 @@ def edge_counts(tri):
     return edges, counts
 
 
-
-def measure_3d(path, wall_markers, symmetry_marker, farfield_marker, farfield_center=None, symmetry_tol=1e-12):
+def measure_3d(
+    path,
+    wall_markers,
+    symmetry_marker,
+    farfield_marker,
+    farfield_center=None,
+    symmetry_tol=1e-12,
+):
     """3D topology, geometry and boundary measurements for a report."""
     coords, volume, markers = read_su2(path)
     tets = volume.get(TET, np.zeros((0, 4), dtype=np.int64))
@@ -547,12 +583,18 @@ def measure_3d(path, wall_markers, symmetry_marker, farfield_marker, farfield_ce
         "n_prisms": len(prisms),
         "other_volume_types": sorted(int(k) for k in volume if k not in (TET, PRISM)),
         "n_cells": int(sum(len(v) for v in volume.values())),
-        "markers": {k: int(sum(len(v) for v in m.values())) for k, m in markers.items()},
+        "markers": {
+            k: int(sum(len(v) for v in m.values())) for k, m in markers.items()
+        },
     }
     vt = tet_volumes(coords, tets) if len(tets) else np.zeros(0)
     vp = prism_volumes(coords, prisms) if len(prisms) else np.zeros(0)
     vols = np.concatenate([vt, vp])
-    out.update(min_volume=float(vols.min()), n_nonpositive=int((vols <= 0).sum()), total_volume=float(vols.sum()))
+    out.update(
+        min_volume=float(vols.min()),
+        n_nonpositive=int((vols <= 0).sum()),
+        total_volume=float(vols.sum()),
+    )
     if len(tets):
         dih = dihedral_angles(coords, tets)
         ar = aspect_ratios(coords, tets)
@@ -584,13 +626,21 @@ def measure_3d(path, wall_markers, symmetry_marker, farfield_marker, farfield_ce
         wall_nodes = np.unique(wall)
         out.update(
             wall_y_max=float(coords[wall_nodes, 1].max()),
-            wall_x_range=[float(coords[wall_nodes, 0].min()), float(coords[wall_nodes, 0].max())],
+            wall_x_range=[
+                float(coords[wall_nodes, 0].min()),
+                float(coords[wall_nodes, 0].max()),
+            ],
         )
     if symmetry_marker in markers:
-        s = np.unique(np.concatenate([v.ravel() for v in markers[symmetry_marker].values()]))
+        s = np.unique(
+            np.concatenate([v.ravel() for v in markers[symmetry_marker].values()])
+        )
         out["symmetry_max_abs_y"] = float(np.abs(coords[s, 1]).max())
     if farfield_marker in markers and farfield_center is not None:
-        f = np.unique(np.concatenate([v.ravel() for v in markers[farfield_marker].values()]))
-        out["farfield_bounds"] = [[float(coords[f, j].min()), float(coords[f, j].max())] for j in range(3)]
+        f = np.unique(
+            np.concatenate([v.ravel() for v in markers[farfield_marker].values()])
+        )
+        out["farfield_bounds"] = [
+            [float(coords[f, j].min()), float(coords[f, j].max())] for j in range(3)
+        ]
     return out
-

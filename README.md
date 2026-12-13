@@ -1,8 +1,9 @@
 # airfoilmesh
 
-Scope: standalone airfoil intake, mesh generation, conversion and quality measurement. Status: Stage 5 candidate. The Python interface and CLI are the source of truth.
+Scope: airfoil intake, mesh generation, conversion and quality measurement.
+Status: released. Source of truth: the Python interface and `airfoilmesh --help`.
 
-Python 3.14 is the minimum verified for this release; a lower standalone minimum has not been tested. Install with `python -m pip install .` in an isolated environment. For development use `python -m pip install -e .`.
+We verified this release on Python 3.14. We have not tested older Python versions. Install with `python -m pip install .` in an isolated environment. For development use `python -m pip install -e .`.
 
 ```python
 from airfoilmesh import generate_mesh
@@ -15,7 +16,7 @@ result = generate_mesh(
 print(result["mesh"], result["report_json"])
 ```
 
-The recipe is read from its own directory; its relative source paths resolve there. `output_dir` receives the generated surface, mesh and `.quality.json`/`.quality.txt` reports. `level` selects a named recipe level. If omitted, the first declared level is used. A recipe with `[mesh.mesh3d]` generates a half-wing and accepts its section, span, markers and symmetry settings from the recipe.
+`generate_mesh` reads the recipe from its own directory and resolves relative source paths there. `output_dir` receives the generated surface, mesh and `.quality.json`/`.quality.txt` reports. `level` selects a named recipe level. Without `level`, the generator selects the first declared level. A recipe with `[mesh.mesh3d]` generates a half-wing and accepts its section, span, markers and symmetry settings from the recipe.
 
 ```text
 airfoilmesh airfoil --recipe RECIPE --level LEVEL --output SURFACE
@@ -25,4 +26,9 @@ airfoilmesh convert MESH --output VIEW.vtu
 airfoilmesh view MESH --output VIEW.vtu
 ```
 
-`inspect` reports measurements and flags inverted or degenerate geometry. It makes no quality admission decision and does not retry generation. Case limits and solver admission remain in the owning case until parent policy migration.
+`inspect` reports measurements and flags inverted or degenerate cells. The caller applies case limits when admitting a mesh; generation does not retry against those limits.
+
+## Development checks
+
+Run `ruff check --no-cache .`, `ruff format --check --no-cache .` and
+`PYTHONPATH=src python -m unittest discover -s tests` from the checkout.

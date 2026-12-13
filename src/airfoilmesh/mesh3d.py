@@ -44,7 +44,9 @@ def format_difference(var, value):
 def check_symmetric(section, tol=1e-9):
     upper, lower = split_section(section)
     if len(upper) != len(lower) or np.abs(upper[::-1] * [1, -1] - lower).max() > tol:
-        raise ValueError('tip = "revolved" needs a symmetric section: the lower surface must mirror the upper one')
+        raise ValueError(
+            'tip = "revolved" needs a symmetric section: the lower surface must mirror the upper one'
+        )
 
 
 def build_wing(gmsh, section, span):
@@ -58,7 +60,9 @@ def build_wing(gmsh, section, span):
 
     # root section face at y = 0
     up_pts, up = curve(upper, 0.0)  # TE -> LE
-    lo_tags = [up_pts[-1]] + [occ.addPoint(x, 0.0, z) for x, z in lower[1:-1]] + [up_pts[0]]
+    lo_tags = (
+        [up_pts[-1]] + [occ.addPoint(x, 0.0, z) for x, z in lower[1:-1]] + [up_pts[0]]
+    )
     lo = occ.addSpline(lo_tags)  # LE -> TE
     root = occ.addPlaneSurface([occ.addCurveLoop([up, lo])])
     prism = [e for e in occ.extrude([(2, root)], 0.0, span, 0.0) if e[0] == 3]
@@ -67,7 +71,11 @@ def build_wing(gmsh, section, span):
     tip_pts, tip_up = curve(upper, span)
     chord = occ.addLine(tip_pts[-1], tip_pts[0])  # LE -> TE on z = 0
     half = occ.addPlaneSurface([occ.addCurveLoop([tip_up, chord])])
-    cap = [e for e in occ.revolve([(2, half)], 0.0, span, 0.0, 1.0, 0.0, 0.0, -np.pi) if e[0] == 3]
+    cap = [
+        e
+        for e in occ.revolve([(2, half)], 0.0, span, 0.0, 1.0, 0.0, 0.0, -np.pi)
+        if e[0] == 3
+    ]
     wing, _ = occ.fuse(prism, cap)
     occ.synchronize()
     return [t for d, t in wing if d == 3]
@@ -147,11 +155,23 @@ def orient_boundaries(gmsh, surfaces):
     index[tags.astype(np.int64)] = np.arange(len(tags))
     coords = xyz.reshape(-1, 3)
     types, _, nodes = gmsh.model.mesh.getElements(3)
-    tets = np.concatenate([index[n.astype(np.int64)].reshape(-1, 4) for t, n in zip(types, nodes) if t == 4])
+    tets = np.concatenate(
+        [
+            index[n.astype(np.int64)].reshape(-1, 4)
+            for t, n in zip(types, nodes)
+            if t == 4
+        ]
+    )
     reversed_ = []
     for tag in surfaces:
         types, _, nodes = gmsh.model.mesh.getElements(2, tag)
-        tri = np.concatenate([index[n.astype(np.int64)].reshape(-1, 3) for t, n in zip(types, nodes) if t == 2])
+        tri = np.concatenate(
+            [
+                index[n.astype(np.int64)].reshape(-1, 3)
+                for t, n in zip(types, nodes)
+                if t == 2
+            ]
+        )
         into, away, orphan = boundary_orientation(coords, tets, tri)
         if orphan or (into and away):
             raise RuntimeError(
@@ -180,7 +200,12 @@ def cad_semispan(gmsh, tip_surfaces, n=81):
             p = np.clip(p, lo, hi)
             return -gmsh.model.getValue(2, tag, list(p))[1]
 
-        res = minimize(neg_y, start, method="Nelder-Mead", options={"xatol": 1e-12, "fatol": 1e-14, "maxiter": 4000})
+        res = minimize(
+            neg_y,
+            start,
+            method="Nelder-Mead",
+            options={"xatol": 1e-12, "fatol": 1e-14, "maxiter": 4000},
+        )
         best = max(best, float(y[k]), -float(res.fun))
     return best
 
@@ -231,7 +256,9 @@ def generate(
     x_le, x_te = float(np.min(section[:, 0])), float(upper[0, 0])
     k = float(level_scale)
     if edge_distance not in EDGE_DISTANCES:
-        raise ValueError(f"mesh3d edge_distance={edge_distance!r} must be one of {list(EDGE_DISTANCES)}")
+        raise ValueError(
+            f"mesh3d edge_distance={edge_distance!r} must be one of {list(EDGE_DISTANCES)}"
+        )
     gmsh.initialize()
     try:
         gmsh.option.setNumber("General.Terminal", 1 if verbose else 0)
@@ -242,14 +269,20 @@ def generate(
         groups = classify_surfaces(gmsh, section, span)
         empty = [g for g, v in groups.items() if not v]
         if empty or len(fluid) != 1:
-            raise RuntimeError(f"mesh3d geometry: surface groups {groups}, fluid volumes {fluid}")
+            raise RuntimeError(
+                f"mesh3d geometry: surface groups {groups}, fluid volumes {fluid}"
+            )
         walls = groups["wing"] + groups["tip"]
         f = gmsh.model.mesh.field
         dist_wall = f.add("Distance")
         f.setNumbers(dist_wall, "SurfacesList", walls)
         grow = f.add("MathEval")
         # h(d) = k * min(far, wall + growth * d): every size scales with the level.
-        f.setString(grow, "F", f"{k!r}*min({far_size!r}, {wall_size!r} + {size_growth!r}*F{dist_wall})")
+        f.setString(
+            grow,
+            "F",
+            f"{k!r}*min({far_size!r}, {wall_size!r} + {size_growth!r}*F{dist_wall})",
+        )
         fields = [grow]
         te_distance = None
         for name, size, target in (
@@ -267,7 +300,11 @@ def generate(
                 d = f"sqrt({format_difference('x', x0)}^2+z^2+max(0,{format_difference('y', span)})^2)"
             else:
                 tag = f.add("Distance")
-                f.setNumbers(tag, "CurvesList" if target[0] == "curves" else "SurfacesList", target[1])
+                f.setNumbers(
+                    tag,
+                    "CurvesList" if target[0] == "curves" else "SurfacesList",
+                    target[1],
+                )
                 d = f"F{tag}"
             if name == "te":
                 te_distance = d
@@ -320,7 +357,11 @@ def generate(
         mn = f.add("Min")
         f.setNumbers(mn, "FieldsList", fields)
         f.setAsBackgroundMesh(mn)
-        for opt in ("MeshSizeExtendFromBoundary", "MeshSizeFromPoints", "MeshSizeFromCurvature"):
+        for opt in (
+            "MeshSizeExtendFromBoundary",
+            "MeshSizeFromPoints",
+            "MeshSizeFromCurvature",
+        ):
             gmsh.option.setNumber(f"Mesh.{opt}", 0)
         gmsh.option.setNumber("Mesh.Algorithm", 6)  # Frontal-Delaunay surfaces
         gmsh.option.setNumber("Mesh.Algorithm3D", 1)  # Delaunay tetrahedra

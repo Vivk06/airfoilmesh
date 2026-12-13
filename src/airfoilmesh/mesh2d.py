@@ -61,7 +61,13 @@ def split_wall_loop(coords, x_split):
             continue
         t = (x_split - xy[k, 0]) / (xy[j, 0] - xy[k, 0])
         point = np.array([x_split, xy[k, 1] + t * (xy[j, 1] - xy[k, 1])])
-        near = k if t <= SPLIT_SNAP_FRACTION else j if 1.0 - t <= SPLIT_SNAP_FRACTION else None
+        near = (
+            k
+            if t <= SPLIT_SNAP_FRACTION
+            else j
+            if 1.0 - t <= SPLIT_SNAP_FRACTION
+            else None
+        )
         # The loop's end vertices are the trailing-edge points: never moved.
         if near in (0, n - 1):
             near = None
@@ -162,7 +168,9 @@ def remesh_airfoil(
     loop_coords = surface_coords[loop]
     # Wake apex of the unsplit loop: the TE point of a sharp TE (the loop holds it once),
     # the midpoint of the upper and lower TE points of a blunt TE.
-    wake_apex = tuple(loop_coords[0] if sharp_te else 0.5 * (loop_coords[0] + loop_coords[-1]))
+    wake_apex = tuple(
+        loop_coords[0] if sharp_te else 0.5 * (loop_coords[0] + loop_coords[-1])
+    )
     if wall_split_xc is not None:
         loop_coords, _ = split_wall_loop(loop_coords, wall_split_xc)
         N = len(loop_coords)
@@ -177,7 +185,9 @@ def remesh_airfoil(
             d1, d2 = np.linalg.norm(v1), np.linalg.norm(v2)
             if d1 == 0.0 or d2 == 0.0:
                 continue
-            angle = np.degrees(np.arccos(np.clip(np.dot(v1, v2) / (d1 * d2), -1.0, 1.0)))
+            angle = np.degrees(
+                np.arccos(np.clip(np.dot(v1, v2) / (d1 * d2), -1.0, 1.0))
+            )
             if angle < fan_angle_deg:
                 fan_idx.append(k)
 
@@ -185,7 +195,9 @@ def remesh_airfoil(
         bl_thickness = (
             first_cell_height * n_bl_layers
             if growth_ratio == 1.0
-            else first_cell_height * (growth_ratio**n_bl_layers - 1) / (growth_ratio - 1)
+            else first_cell_height
+            * (growth_ratio**n_bl_layers - 1)
+            / (growth_ratio - 1)
         )
     thickness = float(bl_thickness)
 
@@ -248,9 +260,15 @@ def remesh_airfoil(
         gmsh.model.addPhysicalGroup(1, line_tags, name=wall_marker)
     else:
         mid_x = 0.5 * (loop_coords[:, 0] + np.roll(loop_coords[:, 0], -1))
-        gmsh.model.addPhysicalGroup(1, [lt for lt, x in zip(line_tags, mid_x) if x < wall_split_xc], name=wall_marker)
         gmsh.model.addPhysicalGroup(
-            1, [lt for lt, x in zip(line_tags, mid_x) if x >= wall_split_xc], name=wall_aft_marker
+            1,
+            [lt for lt, x in zip(line_tags, mid_x) if x < wall_split_xc],
+            name=wall_marker,
+        )
+        gmsh.model.addPhysicalGroup(
+            1,
+            [lt for lt, x in zip(line_tags, mid_x) if x >= wall_split_xc],
+            name=wall_aft_marker,
         )
     gmsh.model.addPhysicalGroup(1, ff_arcs, name=farfield_marker)
     gmsh.model.addPhysicalGroup(2, [fluid_surf], name="FLUID")
@@ -262,15 +280,19 @@ def remesh_airfoil(
     gmsh.model.mesh.field.setNumber(bl_tag, "Size", first_cell_height)
     gmsh.model.mesh.field.setNumber(bl_tag, "Ratio", growth_ratio)
     gmsh.model.mesh.field.setNumber(bl_tag, "NbLayers", n_bl_layers)
-    # Thickness is what actually terminates the extrusion; NbLayers alone is
-    # advisory.  See the parameter docs above.
+    # Thickness terminates the extrusion; NbLayers sets the requested layer
+    # count.  See the parameter docs above.
     gmsh.model.mesh.field.setNumber(bl_tag, "Thickness", thickness)
     gmsh.model.mesh.field.setNumber(bl_tag, "Quads", 1)
     if fan_idx:
         # A fan opens the cusp out into `fan_elements` wedges instead of forcing
         # the quads from both surfaces to meet at the vertex angle.
-        gmsh.model.mesh.field.setNumbers(bl_tag, "FanPointsList", [float(pt_tags[k]) for k in fan_idx])
-        gmsh.model.mesh.field.setNumbers(bl_tag, "FanPointsSizesList", [float(fan_elements) for _ in fan_idx])
+        gmsh.model.mesh.field.setNumbers(
+            bl_tag, "FanPointsList", [float(pt_tags[k]) for k in fan_idx]
+        )
+        gmsh.model.mesh.field.setNumbers(
+            bl_tag, "FanPointsSizesList", [float(fan_elements) for _ in fan_idx]
+        )
         if verbose:
             print(
                 f"[remesh] fanning {len(fan_idx)} sharp vertex/vertices "
@@ -292,7 +314,11 @@ def remesh_airfoil(
             "stream_slope": wake_stream_slope,
         }
     gmsh.model.mesh.field.setString(
-        size_tag, "F", size_field_expression(farfield_meshsize, near_meshsize, far_growth_slope, f"F{dist_tag}", wake)
+        size_tag,
+        "F",
+        size_field_expression(
+            farfield_meshsize, near_meshsize, far_growth_slope, f"F{dist_tag}", wake
+        ),
     )
     if wake_guide is not None:
         if not sharp_te:
@@ -302,7 +328,9 @@ def remesh_airfoil(
             f"mesh2d: wake TE half-width {wake_half_width(wake_guide):.6g} c "
             f"({'explicit' if wake_guide.get('b_te') is not None else '0.37 Re^-1/5 estimate'})"
         )
-        wake_tag = add_wake_field(gmsh, path, wake_guide, near_meshsize, far_growth_slope)
+        wake_tag = add_wake_field(
+            gmsh, path, wake_guide, near_meshsize, far_growth_slope
+        )
         combined = gmsh.model.mesh.field.add("Min")
         gmsh.model.mesh.field.setNumbers(combined, "FieldsList", [size_tag, wake_tag])
         size_tag = combined
@@ -328,7 +356,9 @@ def remesh_airfoil(
     return mesh_info
 
 
-def size_field_expression(farfield_meshsize, near_meshsize, far_growth_slope, distance_field, wake=None):
+def size_field_expression(
+    farfield_meshsize, near_meshsize, far_growth_slope, distance_field, wake=None
+):
     """The gmsh ``MathEval`` background-size expression.
 
     Wall law: ``min(farfield_meshsize, max(near_meshsize, far_growth_slope * d))``
@@ -376,7 +406,9 @@ def write_viewable(gmsh, output_path, formats=(), verbose=False):
     for fmt in formats:
         fmt = fmt.lower().lstrip(".")
         if fmt not in VIEWABLE_FORMATS:
-            raise ValueError(f"unsupported viewable mesh format {fmt!r}; expected one of {VIEWABLE_FORMATS}")
+            raise ValueError(
+                f"unsupported viewable mesh format {fmt!r}; expected one of {VIEWABLE_FORMATS}"
+            )
         path = os.path.splitext(output_path)[0] + "." + fmt
         try:
             gmsh.write(path)
@@ -437,7 +469,11 @@ def wake_path(apex, upper, lower, wake):
 
 def wake_half_width(wake):
     """TE half-width: turbulent flat-plate thickness on each side."""
-    return wake["b_te"] if wake.get("b_te") is not None else 0.37 * wake["reynolds"] ** (-0.2)
+    return (
+        wake["b_te"]
+        if wake.get("b_te") is not None
+        else 0.37 * wake["reynolds"] ** (-0.2)
+    )
 
 
 def add_wake_field(gmsh, path, wake, near_meshsize, far_growth_slope):
@@ -471,7 +507,9 @@ def wake_resolution(mesh_path, path, wake):
     for station in (0.1, 0.5, 1.0, 2.0, 5.0):
         if station > wake["length"]:
             continue
-        index = min(np.searchsorted(path[:, 0], station, side="right") - 1, len(path) - 2)
+        index = min(
+            np.searchsorted(path[:, 0], station, side="right") - 1, len(path) - 2
+        )
         p, q = path[index], path[index + 1]
         center = p[1:] + (station - p[0]) / (q[0] - p[0]) * (q[1:] - p[1:])
         tangent = (q[1:] - p[1:]) / np.linalg.norm(q[1:] - p[1:])
@@ -486,7 +524,9 @@ def wake_resolution(mesh_path, path, wake):
             along = poly @ tangent
             across = poly @ normal
             crossings = []
-            for a, b, da, db in zip(along, np.roll(along, -1), across, np.roll(across, -1)):
+            for a, b, da, db in zip(
+                along, np.roll(along, -1), across, np.roll(across, -1)
+            ):
                 if a * b <= 0 and a != b:
                     crossings.append(da + (db - da) * (-a) / (b - a))
             if crossings and min(crossings) <= width and max(crossings) >= -width:
